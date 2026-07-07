@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus OCR Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-200 font-sans antialiased" x-data="dashboardApp()">
+
+    <!-- Login Screen -->
+    <div x-show="!token" class="min-h-screen flex items-center justify-center">
+        <div class="bg-gray-800 text-gray-100 p-8 rounded shadow-md w-96">
+            <h2 class="text-2xl font-bold mb-4 text-center">Admin Login</h2>
+            <form @submit.prevent="login">
+                <div class="mb-4">
+                    <label class="block text-gray-300">Username</label>
+                    <input type="text" x-model="loginData.username" class="w-full px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-300">Password</label>
+                    <input type="password" x-model="loginData.password" class="w-full px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-500 text-white py-2 rounded hover:bg-blue-600">Login</button>
+                <p x-show="loginError" class="text-red-500 text-sm mt-2" x-text="loginError"></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dashboard Screen -->
+    <div x-show="token" style="display: none;" class="min-h-screen flex flex-col">
+        <!-- Navbar -->
+        <header class="bg-gray-800 text-gray-100 shadow">
+            <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+                <h1 class="text-xl font-bold">Nexus OCR Hub</h1>
+                <button @click="logout" class="text-red-500 hover:text-red-700 font-semibold">Logout</button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow max-w-7xl mx-auto px-4 py-8 w-full grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- API Keys Section -->
+            <div class="bg-gray-800 text-gray-100 p-6 rounded shadow border-t-4 border-blue-500">
+                <h2 class="text-xl font-bold mb-4 border-b border-gray-700 pb-2">API Keys</h2>
+                
+                <form @submit.prevent="createKey" class="mb-6 flex flex-col sm:flex-row gap-2">
+                    <input type="text" x-model="newKey.name" placeholder="Key Name (e.g. Logistic App)" class="flex-grow px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <select x-model="newKey.data_format" class="px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-800 text-gray-100">
+                        <option value="Raw Text">Raw Text</option>
+                        <option value="SG Home Number">SG Home Number</option>
+                    </select>
+                    <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 font-semibold transition">Create Key</button>
+                </form>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-700">
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">Name</th>
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">API Key</th>
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">Format</th>
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="key in apiKeys" :key="key.id">
+                                <tr class="hover:bg-gray-700 transition">
+                                    <td class="p-3 border-b border-gray-700" x-text="key.name"></td>
+                                    <td class="p-3 border-b border-gray-700 font-mono text-sm text-gray-400" x-text="key.prefix + '......'"></td>
+                                    <td class="p-3 border-b border-gray-700">
+                                        <span class="px-2 py-1 text-xs rounded font-semibold" 
+                                              :class="key.data_format === 'SG Home Number' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'"
+                                              x-text="key.data_format"></span>
+                                    </td>
+                                    <td class="p-3 border-b border-gray-700">
+                                        <button @click="deleteKey(key.id)" class="text-red-500 hover:text-red-700 font-semibold text-sm">Delete</button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="apiKeys.length === 0">
+                                <td colspan="4" class="p-4 text-center text-gray-400">No API Keys found.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Users Section -->
+            <div class="bg-gray-800 text-gray-100 p-6 rounded shadow border-t-4 border-indigo-500">
+                <h2 class="text-xl font-bold mb-4 border-b border-gray-700 pb-2">Admin Users</h2>
+                
+                <form @submit.prevent="createUser" class="mb-6 flex flex-col sm:flex-row gap-2">
+                    <input type="text" x-model="newUser.username" placeholder="New Username" class="flex-grow px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <input type="password" x-model="newUser.password" placeholder="Password" class="flex-grow px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    <button type="submit" class="bg-indigo-500 text-white px-4 py-2 rounded hover:bg-indigo-600 font-semibold transition">Add User</button>
+                </form>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-700">
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">ID</th>
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">Username</th>
+                                <th class="p-3 border-b border-gray-700 text-sm font-semibold text-gray-400">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="user in users" :key="user.id">
+                                <tr class="hover:bg-gray-700 transition">
+                                    <td class="p-3 border-b border-gray-700" x-text="user.id"></td>
+                                    <td class="p-3 border-b border-gray-700 font-semibold" x-text="user.username"></td>
+                                    <td class="p-3 border-b border-gray-700">
+                                        <button @click="updatePassword(user.id)" class="text-blue-500 hover:text-blue-700 font-semibold text-sm mr-4">Change Password</button>
+                                        <button @click="deleteUser(user.id)" class="text-red-500 hover:text-red-700 font-semibold text-sm">Delete</button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Direct Test Section -->
+        <section class="max-w-7xl mx-auto px-4 pb-12 w-full">
+            <div class="bg-gray-800 text-gray-100 p-6 rounded shadow border-t-4 border-emerald-500">
+                <h2 class="text-xl font-bold mb-4 border-b border-gray-700 pb-2">Direct Test OCR</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Left: Upload & Config -->
+                    <div class="flex flex-col gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-300 mb-1">Enter your raw API Key</label>
+                            <input type="text" x-model="testApiKey" placeholder="sk_..." class="w-full px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-800 text-gray-100">
+                            <p class="text-xs text-gray-400 mt-1">Make sure to provide a valid API key. The correct data format configuration will be automatically applied.</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-300 mb-1">Upload Image</label>
+                            <input type="file" id="testFileInput" accept="image/*" @change="handleFile" class="w-full px-3 py-2 border border-gray-700 rounded bg-gray-700 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-700">
+                        </div>
+
+                        <div class="flex gap-2 mt-2">
+                            <button @click="runTest" :disabled="testLoading || !testImage || !testKeyId" 
+                                    class="bg-emerald-500 text-white px-6 py-2 rounded font-semibold hover:bg-emerald-600 transition disabled:opacity-50 flex-grow">
+                                <span x-show="!testLoading">Process Image</span>
+                                <span x-show="testLoading">Processing...</span>
+                            </button>
+                            <button @click="clearTest" class="bg-gray-600 text-gray-200 px-4 py-2 rounded font-semibold hover:bg-gray-500 transition">
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Preview & Result -->
+                    <div class="flex flex-col gap-4 border-l border-gray-700 pl-0 md:pl-8">
+                        <div x-show="testPreview" style="display: none;" class="w-full flex justify-center bg-gray-800 border border-gray-700 rounded p-2 h-48 relative overflow-hidden">
+                            <img :src="testPreview" class="max-h-full max-w-full object-contain rounded">
+                        </div>
+                        
+                        <div class="flex-grow flex flex-col">
+                            <label class="block text-sm font-semibold text-gray-300 mb-1">OCR Result</label>
+                            <textarea readonly x-model="testResult" class="w-full flex-grow min-h-[120px] p-4 border border-gray-700 rounded bg-gray-900 text-emerald-400 font-mono text-sm resize-none focus:outline-none shadow-inner" placeholder="Result will appear here..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function dashboardApp() {
+            return {
+                token: localStorage.getItem('token') || null,
+                loginData: { username: '', password: '' },
+                loginError: '',
+                apiKeys: [],
+                users: [],
+                newKey: { name: '', data_format: 'Raw Text' },
+                newUser: { username: '', password: '' },
+
+                testImage: null,
+                testPreview: null,
+                testApiKey: '',
+                testResult: '',
+                testLoading: false,
+
+                init() {
+                    if (this.token) {
+                        this.fetchData();
+                    }
+                },
+
+                async login() {
+                    this.loginError = '';
+                    const formData = new URLSearchParams();
+                    formData.append('username', this.loginData.username);
+                    formData.append('password', this.loginData.password);
+
+                    try {
+                        const res = await fetch('/api/v1/auth/login', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        if (!res.ok) {
+                            const errorData = await res.json();
+                            throw new Error(errorData.detail || 'Invalid credentials');
+                        }
+                        const data = await res.json();
+                        this.token = data.access_token;
+                        localStorage.setItem('token', this.token);
+                        this.fetchData();
+                    } catch (e) {
+                        this.loginError = e.message;
+                    }
+                },
+
+                logout() {
+                    this.token = null;
+                    localStorage.removeItem('token');
+                },
+
+                async apiCall(url, options = {}) {
+                    options.headers = { ...options.headers, 'Authorization': `Bearer ${this.token}` };
+                    const res = await fetch(url, options);
+                    if (res.status === 401) {
+                        this.logout();
+                        throw new Error('Unauthorized');
+                    }
+                    if (!res.ok) {
+                        const errorData = await res.json();
+                        throw new Error(errorData.detail || 'API Error');
+                    }
+                    return res.json();
+                },
+
+                async fetchData() {
+                    try {
+                        this.apiKeys = await this.apiCall('/api/v1/keys');
+                        this.users = await this.apiCall('/api/v1/users');
+                    } catch (e) {
+                        console.error(e);
+                    }
+                },
+
+                async createKey() {
+                    const formData = new URLSearchParams();
+                    formData.append('name', this.newKey.name);
+                    formData.append('data_format', this.newKey.data_format);
+                    try {
+                        const response = await this.apiCall('/api/v1/keys', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        this.newKey.name = '';
+                        this.fetchData();
+                        
+                        // Show the raw key!
+                        alert("API Key Created Successfully!\n\nPlease save this key now. You won't be able to see it again:\n\n" + response.raw_key);
+                        
+                    } catch (e) { alert(e.message); }
+                },
+
+                async deleteKey(id) {
+                    if (!confirm('Are you sure you want to delete this API Key? Projects using it will fail.')) return;
+                    try {
+                        await this.apiCall(`/api/v1/keys/${id}`, { method: 'DELETE' });
+                        this.fetchData();
+                    } catch (e) { alert(e.message); }
+                },
+
+                async createUser() {
+                    const formData = new URLSearchParams();
+                    formData.append('username', this.newUser.username);
+                    formData.append('password', this.newUser.password);
+                    try {
+                        await this.apiCall('/api/v1/users', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        this.newUser.username = '';
+                        this.newUser.password = '';
+                        this.fetchData();
+                    } catch (e) { alert(e.message); }
+                },
+
+                async deleteUser(id) {
+                    if (!confirm('Are you sure you want to delete this user?')) return;
+                    try {
+                        await this.apiCall(`/api/v1/users/${id}`, { method: 'DELETE' });
+                        this.fetchData();
+                    } catch (e) { alert(e.message); }
+                },
+
+                async updatePassword(id) {
+                    const newPassword = prompt("Enter new password for this user:");
+                    if (!newPassword) return;
+                    
+                    const formData = new URLSearchParams();
+                    formData.append('new_password', newPassword);
+                    
+                    try {
+                        await this.apiCall(`/api/v1/users/${id}/password`, {
+                            method: 'PUT',
+                            body: formData
+                        });
+                        alert("Password updated successfully!");
+                    } catch (e) { alert(e.message); }
+                },
+
+                handleFile(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    this.testImage = file;
+                    this.testPreview = URL.createObjectURL(file);
+                    this.testResult = '';
+                },
+
+                async runTest() {
+                    if (!this.testImage || !this.testApiKey) {
+                        alert("Please enter an API Key and upload an image.");
+                        return;
+                    }
+
+                    this.testLoading = true;
+                    this.testResult = 'Processing... Please wait.';
+                    
+                    const formData = new FormData();
+                    formData.append('files', this.testImage);
+                    
+                    try {
+                        const res = await fetch('/api/v1/ocr', {
+                            method: 'POST',
+                            headers: {
+                                'X-API-Key': this.testApiKey
+                            },
+                            body: formData
+                        });
+                        
+                        if (!res.ok) {
+                            const errorData = await res.json();
+                            throw new Error(errorData.detail || 'API Error');
+                        }
+                        
+                        const data = await res.json();
+                        if (data.results && data.results.length > 0) {
+                            if (data.results[0].error) {
+                                this.testResult = "OCR Error: " + data.results[0].error;
+                            } else {
+                                this.testResult = data.results[0].text;
+                            }
+                        } else {
+                            this.testResult = "No results returned.";
+                        }
+                    } catch(e) {
+                        this.testResult = "Error: " + e.message;
+                    } finally {
+                        this.testLoading = false;
+                    }
+                },
+
+                clearTest() {
+                    this.testImage = null;
+                    if (this.testPreview) {
+                        URL.revokeObjectURL(this.testPreview);
+                    }
+                    this.testPreview = null;
+                    this.testResult = '';
+                    const fileInput = document.getElementById('testFileInput');
+                    if (fileInput) fileInput.value = '';
+                }
+            }
+        }
+    </script>
+</body>
+</html>
